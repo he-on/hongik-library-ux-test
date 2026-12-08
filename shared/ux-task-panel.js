@@ -97,10 +97,10 @@
       label:"이용 가능 여부 및 운영시간",prompt:()=>taskPrompt(scenario)},
     {id:"library-heidegger-record-v2",title:"도서 정보 확인",timed:true,
       label:"대출 가능 여부 및 소장 위치",
-      prompt:()=> '한길사에서 출판한 제목이 <b>하이데거</b>인 종이책의 대출 가능 여부와 소장 위치를 확인해 주세요. 대출 중이라면 반납 예정일도 알려주세요. 나중에 다시 확인할 수 있도록 기록해 주세요.'},
+      prompt:()=> '한길사에서 출판한 제목이 <b>하이데거</b>인 종이책의 대출 가능 여부와 소장 위치를 확인해 주세요. 대출 중이라면 반납 예정일도 알려주세요. 추후에 이 책 정보를 다시 볼 수 있도록 조치해보세요.'},
     {id:"library-ca-record-v2",title:"도서 정보 확인",timed:true,
       label:"대출 가능 여부 및 소장 위치",
-      prompt:()=> '중앙도서관에 소장된 <b>디자인 매거진 CA</b>의 대출 가능 여부와 소장 위치를 확인해 주세요. 대출 중이라면 반납 예정일도 알려주세요. 나중에 다시 확인할 수 있도록 기록해 주세요.'},
+      prompt:()=> '중앙도서관에 소장된 <b>디자인 매거진 CA</b>의 대출 가능 여부와 소장 위치를 확인해 주세요. 대출 중이라면 반납 예정일도 알려주세요. 추후에 이 책 정보를 다시 볼 수 있도록 조치해보세요.'},
     {id:"library-record-method-v2",title:"기록 방법 확인",timed:false,
       label:"기록 방법",prompt:()=> "앞서 검색한 두 도서를 각각 어떻게 기록하셨나요?"}
   ];
@@ -213,7 +213,7 @@
         html+='<div class="actions"><button class="primary" type="button" data-action="device" data-value="모바일">모바일</button>'+
           '<button class="primary" type="button" data-action="device" data-value="PC 웹">PC 웹</button></div>';
       }else{
-        if(task.timed)html+='<p class="sub">과업을 시작하면 패널이 접힙니다. 정보를 확인하고 기록한 뒤 답변을 제출해 주세요.</p>';
+        if(task.timed)html+='<p class="sub">과업을 시작하면 패널이 접힙니다. 안내된 과업을 수행한 뒤 답변을 제출해 주세요.</p>';
         html+='<div class="actions"><button class="primary" type="button" data-action="start">'+
           (task.timed?"과업 "+number+" 시작":"답변 작성")+'</button></div>';
       }
@@ -223,7 +223,7 @@
         '<p class="instruction">'+task.prompt()+'</p>'+
         '<label class="field" for="taskAnswer">'+task.label+'</label>'+
         '<textarea id="taskAnswer" maxlength="300">'+escape(state.draft||"")+'</textarea>'+
-        (task.timed?'<p class="sub">정보 확인과 기록을 마친 뒤 답변을 제출하면 수행 시간이 기록됩니다.</p>':'')+
+        (task.timed?'<p class="sub">과업을 수행한 뒤 답변을 제출하면 수행 시간이 기록됩니다.</p>':'')+
         '<div class="actions"><button class="primary" type="button" data-action="answer">답변 제출</button>'+
         (task.timed?'<button class="secondary" type="button" data-action="notfound">완료하지 못했어요</button>':'')+'</div>'+
         '<p class="message" id="validation" hidden></p>';
