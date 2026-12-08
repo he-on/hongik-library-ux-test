@@ -55,7 +55,7 @@ service cloud.firestore {
         && request.resource.data.participantId is string
         && request.resource.data.participantId.matches('^uxp-[0-9a-f]{12}$')
         && request.resource.data.variant in ['original', 'improved']
-        && request.resource.data.taskId == 'library-hours-access-facility-v2'
+        && request.resource.data.taskId in ['library-hours-access-facility-v2', 'library-hours-access-facility-v3']
         && request.resource.data.taskDate is string
         && request.resource.data.taskDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && request.resource.data.taskTime is string
@@ -81,7 +81,7 @@ service cloud.firestore {
         && request.resource.data.completedAt is timestamp
 
       ) || (
-        // Tasks 2 and 3 are common; task 4 is improved-only.
+        // Legacy tasks and revised timed book tasks.
         request.auth != null
         && responseId.matches('^[0-9a-f-]{32,40}$')
         && request.resource.data.keys().hasOnly([
@@ -101,7 +101,9 @@ service cloud.firestore {
         && (
           request.resource.data.taskId in [
             'library-loan-status-v1',
-            'library-revisit-books-v1'
+            'library-revisit-books-v1',
+            'library-heidegger-record-v2',
+            'library-ca-record-v2'
           ] ||
           (request.resource.data.taskId == 'library-bookmark-v1' &&
             request.resource.data.variant == 'improved')
@@ -119,6 +121,37 @@ service cloud.firestore {
         && request.resource.data.elapsedSeconds <= 86400
         && request.resource.data.startedAt is timestamp
         && request.resource.data.answeredAt is timestamp
+        && request.resource.data.completedAt is timestamp
+      ) || (
+        // Untimed questionnaire items: no difficulty or duration fields.
+        request.auth != null
+        && responseId.matches('^[0-9a-f-]{32,40}$')
+        && request.resource.data.keys().hasOnly([
+          'anonymousUid', 'participantId', 'variant', 'taskId', 'taskDate',
+          'answer', 'completedAt', 'nonUseReason'
+        ])
+        && request.resource.data.keys().hasAll([
+          'anonymousUid', 'participantId', 'variant', 'taskId', 'taskDate',
+          'answer', 'completedAt'
+        ])
+        && request.resource.data.anonymousUid == request.auth.uid
+        && request.resource.data.participantId is string
+        && request.resource.data.participantId.matches('^uxp-[0-9a-f]{12}$')
+        && request.resource.data.variant in ['original', 'improved']
+        && request.resource.data.taskId in ['library-device-v2', 'library-record-method-v2']
+        && request.resource.data.taskDate is string
+        && request.resource.data.taskDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.answer is string
+        && request.resource.data.answer.size() > 0
+        && request.resource.data.answer.size() <= 300
+        && (request.resource.data.taskId != 'library-device-v2'
+            || request.resource.data.answer in ['모바일', 'PC 웹'])
+        && (!request.resource.data.keys().hasAny(['nonUseReason']) || (
+          request.resource.data.variant == 'improved'
+          && request.resource.data.taskId == 'library-record-method-v2'
+          && request.resource.data.nonUseReason is string
+          && request.resource.data.nonUseReason.size() <= 300
+        ))
         && request.resource.data.completedAt is timestamp
       );
     }

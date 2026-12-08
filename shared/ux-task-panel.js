@@ -9,12 +9,11 @@
       ? (new URLSearchParams(location.search).get("ui") === "original" ? "original" : "improved") : "");
   if (!variant || document.querySelector("[data-ux-task-panel]")) return;
 
-  const stateKey = "hongik-ux-task-state-v2:" + variant;
+  const stateKey = "hongik-ux-task-state-v3:" + variant;
   // Keep a dismissed panel minimized across refreshes and page navigation for each UI variant.
-  const dismissedKey = "hongik-ux-task-panel-dismissed-v1:" + variant;
+  const dismissedKey = "hongik-ux-task-panel-dismissed-v3:" + variant;
   const resultsKey = "hongik-ux-task-responses-v1";
-  const participantKey = "hongik-ux-task-participant-v1";
-  const taskId = "library-hours-access-facility-v2";
+  const participantKey = "hongik-ux-task-participant-v2";
   const scenarioKey = "hongik-ux-hours-scenario-v2";
   const rotationKey = "hongik-ux-hours-facility-rotation-v2";
   // These four facility names occur in both prototype reading-hours tables.
@@ -80,7 +79,7 @@
     write(localStorage, scenarioKey, scenario);
   }
   let state = read(sessionStorage, stateKey, { stage: "intro", taskNumber:1 });
-  if (!["intro", "task", "difficulty", "done"].includes(state.stage) ||
+  if (!["intro", "task", "difficulty", "followup", "done"].includes(state.stage) ||
       (state.participantId && state.participantId !== participant)) {
     state = { stage: "intro", participantId: participant, taskNumber:1 };
   }
@@ -92,44 +91,30 @@
   }
 
   const taskSpecs = [
-    {
-      id:"library-hours-access-facility-v2", title:"운영시간 확인",
-      label:"이용 가능 여부 및 운영시간",
-      prompt:()=>taskPrompt(scenario)
-    },
-    {
-      id:"library-loan-status-v1", title:"대출 상태 확인",
-      label:"확인한 대출 상태 및 반납 예정일",
-      prompt:()=>'"<b>하이데거</b>"의 <b>종이책</b>을 지금 빌릴 수 있는지 확인해 주세요. 대출 중이라면 화면에 표시된 반납 예정일도 알려주세요.'
-    },
-    {
-      id:"library-revisit-books-v1", title:"도서 재탐색",
-      label:"두 도서의 소장 위치 및 X를 다시 찾은 방법",
-      prompt:()=>'<b>하이데거</b>의 위치를 확인한 다음 <b>디자인 매거진 CA</b>를 찾아주세요. 마지막으로 <b>하이데거</b>의 위치를 다시 확인해 주세요.'
-    },
-    {
-      id:"library-bookmark-v1", title:"찜하기",
-      label:"책을 저장한 방법 및 확인 결과",
-      prompt:()=>'<b>하이데거</b>를 나중에 다시 쉽게 찾을 수 있도록 웹사이트에서 해보세요. 저장 결과도 확인해 주세요.'
-    }
+    {id:"library-device-v2",title:"접속 환경 확인",timed:false,
+      prompt:()=> "현재 어떤 기기로 테스트에 참여하고 계신가요?"},
+    {id:"library-hours-access-facility-v3",title:"운영시간 확인",timed:true,
+      label:"이용 가능 여부 및 운영시간",prompt:()=>taskPrompt(scenario)},
+    {id:"library-heidegger-record-v2",title:"도서 정보 확인",timed:true,
+      label:"대출 가능 여부 및 소장 위치",
+      prompt:()=> '한길사에서 출판한 제목이 <b>하이데거</b>인 종이책의 대출 가능 여부와 소장 위치를 확인해 주세요. 대출 중이라면 반납 예정일도 알려주세요. 나중에 다시 확인할 수 있도록 기록해 주세요.'},
+    {id:"library-ca-record-v2",title:"도서 정보 확인",timed:true,
+      label:"대출 가능 여부 및 소장 위치",
+      prompt:()=> '중앙도서관에 소장된 <b>디자인 매거진 CA</b>의 대출 가능 여부와 소장 위치를 확인해 주세요. 대출 중이라면 반납 예정일도 알려주세요. 나중에 다시 확인할 수 있도록 기록해 주세요.'},
+    {id:"library-record-method-v2",title:"기록 방법 확인",timed:false,
+      label:"기록 방법",prompt:()=> "앞서 검색한 두 도서를 각각 어떻게 기록하셨나요?"}
   ];
-  const currentNumber=()=>Math.min(variant==="improved"?4:3,Math.max(1,Number(state.taskNumber)||1));
+  const currentNumber=()=>Math.min(5,Math.max(1,Number(state.taskNumber)||1));
   const currentTask=()=>taskSpecs[currentNumber()-1];
   const versionDone=(v,n)=>results().some(row=>
     row.participantId===participant && row.variant===v && row.taskId===taskSpecs[n-1].id
   );
-  const nextCommon=v=>[1,2,3].find(n=>!versionDone(v,n))||null;
   function nextDestination(){
     const n=currentNumber();
-    if(n<3)return {variant,number:n+1};
-    if(n===3){
-      const other=variant==="original"?"improved":"original";
-      const needOther=nextCommon(other);
-      if(needOther)return {variant:other,number:needOther};
-      if(!versionDone("improved",4))return {variant:"improved",number:4};
-      return null;
-    }
-    return null;
+    if(n<5)return {variant,number:n+1};
+    const other=variant==="original"?"improved":"original";
+    const remaining=[1,2,3,4,5].find(i=>!versionDone(other,i));
+    return remaining?{variant:other,number:remaining}:null;
   }
   const introState=n=>({stage:"intro",participantId:participant,taskNumber:n});
   const homeHref=v=>new URL("../"+v+"/",scriptBase).href;
@@ -138,12 +123,12 @@
     const targetState=introState(destination.number);
     // "Next task" is an explicit user action opening the next instruction.
     // Normal page navigation still respects the user's previously closed panel.
-    write(localStorage,"hongik-ux-task-panel-dismissed-v1:"+destination.variant,false);
+    write(localStorage,"hongik-ux-task-panel-dismissed-v3:"+destination.variant,false);
     if(destination.variant===variant){
       collapsed=false;
       host.removeAttribute("data-collapsed");
     }
-    const targetKey="hongik-ux-task-state-v2:"+destination.variant;
+    const targetKey="hongik-ux-task-state-v3:"+destination.variant;
     write(sessionStorage,targetKey,targetState);
     if(destination.variant===variant){
       state=targetState; saveState(); render();
@@ -151,7 +136,7 @@
     const home=homeHref(destination.variant);
     const here=location.pathname.replace(/index\.html$/,"");
     const homePath=new URL(home).pathname;
-    if(destination.variant!==variant || here!==homePath)location.assign(home);
+    if(destination.variant!==variant || (destination.number!==5 && here!==homePath))location.assign(home);
   }
 
   // Once dismissed, open only through the explicit reopen button (including after navigation).
@@ -218,25 +203,36 @@
   function render() {
     const number=currentNumber();
     const task=currentTask();
-    const total=variant==="improved"?4:3;
+    const total=5;
     let html='<div class="variant">'+(variant==="original"?"기존 UI · ORIGINAL":"개선 UI · IMPROVED")+
       ' · 과업 '+number+' / '+total+'</div>';
     if(state.stage==="intro"){
-      html+='<p class="step">과업 '+number+' · '+task.title+'</p><h2>'+task.title+'</h2>'+
-        '<p class="instruction">'+task.prompt()+'</p>'+
-        '<p class="sub">진행자가 안내하면 과업을 시작하세요. 과업을 수행하는 동안 테스트 패널은 접혀 있습니다.</p>'+
-        '<p class="sub">과업 1과 2는 홈에서 시작합니다. 과업 3은 X → Y → X 순서로 이어서 진행합니다.</p>'+
-        '<div class="actions"><button class="primary" type="button" data-action="start">과업 '+number+' 시작</button></div>';
+      html+='<p class="step">문항 '+number+' · '+task.title+'</p><h2>'+task.title+'</h2>'+
+        '<p class="instruction">'+task.prompt()+'</p>';
+      if(number===1){
+        html+='<div class="actions"><button class="primary" type="button" data-action="device" data-value="모바일">모바일</button>'+
+          '<button class="primary" type="button" data-action="device" data-value="PC 웹">PC 웹</button></div>';
+      }else{
+        if(task.timed)html+='<p class="sub">과업을 시작하면 패널이 접힙니다. 정보를 확인하고 기록한 뒤 답변을 제출해 주세요.</p>';
+        html+='<div class="actions"><button class="primary" type="button" data-action="start">'+
+          (task.timed?"과업 "+number+" 시작":"답변 작성")+'</button></div>';
+      }
       if(number===1)html+='<div class="actions"><button class="secondary" type="button" data-action="nextparticipant">진행자: 새 참가자 설정</button></div>';
     }else if(state.stage==="task"){
       html+='<p class="step">과업 '+number+' 진행 중</p><h2>'+task.title+'</h2>'+
         '<p class="instruction">'+task.prompt()+'</p>'+
         '<label class="field" for="taskAnswer">'+task.label+'</label>'+
         '<textarea id="taskAnswer" maxlength="300">'+escape(state.draft||"")+'</textarea>'+
-        '<p class="sub">정보를 확인한 뒤 답변을 제출하면 수행 시간이 기록됩니다.</p>'+
+        (task.timed?'<p class="sub">정보 확인과 기록을 마친 뒤 답변을 제출하면 수행 시간이 기록됩니다.</p>':'')+
         '<div class="actions"><button class="primary" type="button" data-action="answer">답변 제출</button>'+
-        '<button class="secondary" type="button" data-action="notfound">완료하지 못했어요</button></div>'+
+        (task.timed?'<button class="secondary" type="button" data-action="notfound">완료하지 못했어요</button>':'')+'</div>'+
         '<p class="message" id="validation" hidden></p>';
+    }else if(state.stage==="followup"){
+      html+='<h2>추가 질문 (선택)</h2><p class="instruction">찜하기 기능을 사용하지 않았다면, 그 이유를 알려주세요.</p>'+
+        '<p class="sub">사용하셨거나 답변을 원하지 않으면 건너뛰어도 됩니다.</p>'+
+        '<textarea id="optionalReason" maxlength="300" aria-label="찜하기 기능을 사용하지 않은 이유">'+escape(state.reasonDraft||"")+'</textarea>'+
+        '<div class="actions"><button class="primary" type="button" data-action="reason">제출 및 완료</button>'+
+        '<button class="secondary" type="button" data-action="skipreason">건너뛰기</button></div>';
     }else if(state.stage==="difficulty"){
       html+='<p class="step">과업 '+number+' · 마지막 단계</p><h2>이 과업을 수행하는 데 얼마나 어려움이 있었나요?</h2>'+
         '<p class="sub">체감 난이도를 선택해 주세요.</p>'+
@@ -250,8 +246,8 @@
     }else{
       const record=activeResult(),next=nextDestination();
       html+='<p class="step">과업 '+number+' 완료</p><h2>'+task.title+' 과업을 마쳤습니다</h2>'+
-        '<p class="sub">답변과 난이도를 기록했습니다. 난이도: <b>'+
-        escape(record?record.difficulty:state.difficulty||"-")+'점 / 5점</b></p>';
+        (task.timed?'<p class="sub">답변과 난이도를 기록했습니다. 난이도: <b>'+
+        escape(record?record.difficulty:state.difficulty||"-")+'점 / 5점</b></p>':'<p class="sub">답변을 기록했습니다.</p>');
       if(state.sendState==="sent"||(record&&record.synced)){
         html+='<p class="message" role="status">✓ 테스트 응답이 서버에 저장되었습니다.</p>';
       }else if(state.sendState==="sending"){
@@ -267,12 +263,12 @@
       if(next){
         const nextTask=taskSpecs[next.number-1];
         html+='<div class="next-task"><p class="step">다음 과업 안내</p><h2>과업 '+next.number+' · '+nextTask.title+'</h2>'+
-          '<p class="instruction">'+(next.number===1?taskPrompt(scenario):nextTask.prompt())+'</p>'+
+          '<p class="instruction">'+nextTask.prompt()+'</p>'+
           '<p class="sub">'+(next.variant===variant?"같은 사이트에서 계속 진행합니다.":"이제 "+(next.variant==="original"?"기존 UI(original)":"개선 UI(improved)")+"에서 진행합니다.")+
           '</p><div class="actions"><button class="primary" type="button" data-action="nexttask">'+
           (next.variant===variant?"과업 "+next.number+(next.number===3?"으로":"로")+" 이동":"다음 사이트에서 과업 "+next.number+" 진행")+'</button></div></div>';
       }else{
-        html+='<p class="message">공통 과업 1~3과 개선안 찜하기 과업까지 모두 완료했습니다.</p>'+
+        html+='<p class="message">기존 UI와 개선 UI의 문항을 모두 완료했습니다.</p>'+
           '<div class="actions"><button class="secondary" type="button" data-action="nextparticipant">진행자: 다음 참가자 설정</button></div>';
       }
     }
@@ -309,15 +305,19 @@
       const payload={
         anonymousUid:auth.currentUser.uid,
         participantId:record.participantId,variant:record.variant,taskId:record.taskId,
-        taskDate:record.taskDate,answer:record.answer,
-        difficulty:record.difficulty,elapsedSeconds:record.elapsedSeconds,
-        startedAt:new Date(record.startedAt),answeredAt:new Date(record.answeredAt),
-        completedAt:dbLib.serverTimestamp()
+        taskDate:record.taskDate,answer:record.answer,completedAt:dbLib.serverTimestamp()
       };
+      if(!["library-device-v2","library-record-method-v2"].includes(record.taskId)){
+        Object.assign(payload,{difficulty:record.difficulty,elapsedSeconds:record.elapsedSeconds,
+          startedAt:new Date(record.startedAt),answeredAt:new Date(record.answeredAt)});
+      }
+      if(record.taskId==="library-record-method-v2" && record.variant==="improved" && record.nonUseReason){
+        payload.nonUseReason=record.nonUseReason;
+      }
       // Older pending task-1 records predate the taskNumber field. Identify
       // the payload schema by taskId, not taskNumber, so retries keep the
       // facility and access-time fields required by Firestore rules.
-      if(record.taskId==="library-hours-access-facility-v2"){
+      if(["library-hours-access-facility-v2","library-hours-access-facility-v3"].includes(record.taskId)){
         if(!record.taskTime||!record.facility||!record.scenarioAccessedAt){
           throw new Error("운영시간 과업의 날짜·시설 정보가 누락되어 전송할 수 없습니다.");
         }
@@ -335,6 +335,28 @@
     }
   }
 
+  function completeResponse(answer, nonUseReason=""){
+      const n=currentNumber(), task=currentTask();
+      const response={
+        id:newId(),participantId:participant,variant,taskNumber:n,taskId:task.id,
+        taskDate:state.taskDate||scenario.dateKey,answer:String(answer).slice(0,300),synced:false
+      };
+      if(task.id==="library-hours-access-facility-v3"){
+        Object.assign(response,{taskTime:state.timeLabel||scenario.timeLabel,
+          facility:state.facility||scenario.facility,scenarioAccessedAt:state.scenarioAccessedAt||scenario.accessedAt});
+      }
+      if(task.timed){
+        Object.assign(response,{difficulty:Number(state.difficulty),
+          elapsedSeconds:Math.max(0,Math.min(86400,Math.round((state.answeredAt-state.startedAt)/1000))),
+          startedAt:state.startedAt,answeredAt:state.answeredAt});
+      }
+      if(nonUseReason)response.nonUseReason=nonUseReason.slice(0,300);
+      const saved=saveResult(response);
+      updateState({stage:"done",taskNumber:n,responseId:response.id,sendState:saved?"sending":"failed",
+        error:saved?"":"브라우저 저장이 허용되지 않음"});
+      if(saved)upload(response);
+  }
+
   shell.addEventListener("click",event=>{
     const button=event.target.closest("button[data-action]");
     if(!button)return;
@@ -345,17 +367,18 @@
     }else if(action==="expand"){
       collapsed=false;
       host.removeAttribute("data-collapsed");
+    }else if(action==="device" && currentNumber()===1 && state.stage==="intro"){
+      completeResponse(button.dataset.value);
     }else if(action==="start"){
       const n=currentNumber();
       updateState({
         stage:"task",participantId:participant,taskNumber:n,
-        startedAt:Date.now(),taskDate:scenario.dateKey,
+        startedAt:currentTask().timed?Date.now():null,taskDate:scenario.dateKey,
         dateLabel:scenario.dateLabel,timeLabel:scenario.timeLabel,
         facility:scenario.facility,scenarioAccessedAt:scenario.accessedAt,
         draft:"",answer:"",difficulty:null,responseId:null,error:"",sendState:""
       });
-      dismissPanel();
-      shell.querySelector(".reopen").focus();
+      if(currentTask().timed){dismissPanel();shell.querySelector(".reopen").focus();}
     }else if(action==="answer"||action==="notfound"){
       const answer=action==="notfound"?"과업을 완료하지 못함":
         String((body.querySelector("#taskAnswer")||{}).value||"").trim();
@@ -364,25 +387,20 @@
         if(warning){warning.hidden=false;warning.textContent="답변을 입력하거나 '완료하지 못했어요'를 선택해 주세요."}
         return;
       }
-      updateState({stage:"difficulty",answer:answer.slice(0,300),answeredAt:Date.now(),draft:""});
+      if(currentTask().timed){
+        updateState({stage:"difficulty",answer:answer.slice(0,300),answeredAt:Date.now(),draft:""});
+      }else if(currentNumber()===5 && variant==="improved"){
+        updateState({stage:"followup",answer:answer.slice(0,300),reasonDraft:"",draft:""});
+      }else{
+        completeResponse(answer);
+      }
+    }else if(action==="reason"||action==="skipreason"){
+      if(state.stage!=="followup")return;
+      const reason=action==="reason"?String((body.querySelector("#optionalReason")||{}).value||"").trim():"";
+      completeResponse(state.answer,reason);
     }else if(action==="finish"){
-      if(!(state.difficulty>=1&&state.difficulty<=5))return;
-      const n=currentNumber(), task=taskSpecs[n-1];
-      const response={
-        id:newId(),participantId:participant,variant,taskNumber:n,taskId:task.id,
-        taskDate:state.taskDate||scenario.dateKey,
-        taskTime:state.timeLabel||scenario.timeLabel,
-        facility:state.facility||scenario.facility,
-        scenarioAccessedAt:state.scenarioAccessedAt||scenario.accessedAt,
-        answer:String(state.answer||"").slice(0,300),
-        difficulty:Number(state.difficulty),
-        elapsedSeconds:Math.max(0,Math.min(86400,Math.round((state.answeredAt-state.startedAt)/1000))),
-        startedAt:state.startedAt,answeredAt:state.answeredAt,synced:false
-      };
-      const saved=saveResult(response);
-      updateState({stage:"done",taskNumber:n,responseId:response.id,sendState:saved?"sending":"failed",
-        error:saved?"":"브라우저 저장이 허용되지 않음"});
-      if(saved)upload(response);
+      if(state.stage!=="difficulty"||!(state.difficulty>=1&&state.difficulty<=5))return;
+      completeResponse(state.answer);
     }else if(action==="retry"){
       const existing=activeResult();
       if(existing&&!existing.synced)upload(existing);
@@ -399,8 +417,8 @@
       scenario=createScenario();
       write(localStorage,scenarioKey,scenario);
       try{
-        sessionStorage.removeItem("hongik-ux-task-state-v2:original");
-        sessionStorage.removeItem("hongik-ux-task-state-v2:improved");
+        sessionStorage.removeItem("hongik-ux-task-state-v3:original");
+        sessionStorage.removeItem("hongik-ux-task-state-v3:improved");
       }catch(_){}
       state=introState(1);saveState();render();
     }
@@ -409,6 +427,8 @@
     if (event.target.id === "taskAnswer") {
       state.draft = event.target.value;
       saveState();
+    }else if(event.target.id==="optionalReason"){
+      state.reasonDraft=event.target.value;saveState();
     }
   });
   shell.addEventListener("change", event => {
