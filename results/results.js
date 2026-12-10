@@ -2,7 +2,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/fireba
 import { initializeAuth, inMemoryPersistence, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { getFirestore, collection, getDocsFromServer } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
 import { firebaseConfig } from '../shared/firebase-config.js';
-import { summarize, tasks, variants } from './model.mjs';
+import { summarize, groupResponses, variants } from './model.mjs';
 
 const app = initializeApp(firebaseConfig, 'research-results');
 const auth = initializeAuth(app, {persistence: inMemoryPersistence});
@@ -11,19 +11,83 @@ const el = id => document.getElementById(id);
 const formatDate = new Intl.DateTimeFormat('ko-KR', {dateStyle:'short', timeStyle:'short', timeZone:'Asia/Seoul'});
 let responses = [];
 
+const measures = ['체감 난이도', '소요 시간', '제출 시각 (한국)'];
+function submitted(date) {
+  return date ? formatDate.format(date.toDate()) : '—';
+}
+function heading(row, label, scope) {
+  const cell = document.createElement('th');
+  cell.scope = scope;
+  cell.textContent = label;
+  row.append(cell);
+  return cell;
+}
+function showColumns(columns) {
+  const head = el('columns');
+  head.replaceChildren();
+  const titles = head.insertRow(), metrics = head.insertRow();
+  for (const label of ['참여자', '화면']) heading(titles, label, 'col').rowSpan = 2;
+  for (const title of columns.values()) {
+    heading(titles, title, 'colgroup').colSpan = measures.length;
+    for (const label of measures) heading(metrics, label, 'col');
+  }
+}
+function detailPanel(group, columns) {
+  const panel = document.createElement('dl');
+  panel.className = 'answers';
+  for (const [id,title] of columns) {
+    for (const row of group.tasks.get(id) || []) {
+      const name = document.createElement('dt'), value = document.createElement('dd');
+      name.textContent = title + ' · ' + submitted(row.completedAt);
+      value.textContent = [row.answer,
+        row.nonUseReason && '찜 미사용 이유: ' + row.nonUseReason,
+        row.facility && [row.facility, row.taskDate, row.taskTime].filter(Boolean).join(' · ')
+      ].filter(Boolean).join('\n');
+      panel.append(name, value);
+    }
+  }
+  return panel;
+}
 function showTable() {
-  const filtered = responses.filter(row => !el('variant').value || row.variant === el('variant').value);
-  el('rows').replaceChildren(...filtered.map(row => {
-    const tr = document.createElement('tr');
-    const scenario = [row.facility, row.taskTime].filter(Boolean).join(' · ');
-    const date = row.completedAt?.toDate();
-    const cells = [row.participantId, variants[row.variant], [tasks[row.taskId] || row.taskId, scenario].filter(Boolean).join(' · '),
-      [row.answer, row.nonUseReason && '찜 미사용 이유: ' + row.nonUseReason].filter(Boolean).join('\n'),
-      row.difficulty == null ? '—' : row.difficulty + '점', row.elapsedSeconds == null ? '—' : row.elapsedSeconds + '초',
-      date ? formatDate.format(date) : '—'];
-    for (const value of cells) tr.insertCell().textContent = value;
-    return tr;
-  }));
+  const selected = el('variant').value;
+  const filtered = responses.filter(row => !selected || row.variant === selected);
+  const {columns, groups} = groupResponses(filtered);
+  showColumns(columns);
+  const body = el('rows');
+  body.replaceChildren();
+  for (const group of groups) {
+    const summary = body.insertRow();
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'disclosure';
+    button.textContent = group.participantId;
+    button.setAttribute('aria-label', group.participantId + ' ' + variants[group.variant] + ' 상세 응답');
+    button.setAttribute('aria-expanded', 'false');
+    heading(summary, '', 'row').append(button);
+    summary.insertCell().textContent = variants[group.variant];
+    for (const id of columns.keys()) {
+      const entries = group.tasks.get(id) || [];
+      const values = entries.map(row => [
+        row.difficulty == null ? '—' : row.difficulty + '점',
+        row.elapsedSeconds == null ? '—' : row.elapsedSeconds + '초',
+        submitted(row.completedAt)
+      ]);
+      for (let i = 0; i < measures.length; i++) {
+        summary.insertCell().textContent = values.map(value => value[i]).join('\n') || '—';
+      }
+    }
+    const details = body.insertRow();
+    details.hidden = true;
+    details.id = 'answers-' + summary.rowIndex;
+    button.setAttribute('aria-controls', details.id);
+    const cell = details.insertCell();
+    cell.colSpan = 2 + measures.length * columns.size;
+    button.onclick = () => {
+      if (!cell.firstChild) cell.append(detailPanel(group, columns));
+      details.hidden = !details.hidden;
+      button.setAttribute('aria-expanded', String(!details.hidden));
+    };
+  }
   el('empty').hidden = filtered.length > 0;
 }
 function showSummary() {
