@@ -22,15 +22,28 @@ const historicalTitles = {
   'library-revisit-books-v1': '도서 재탐색',
   'library-bookmark-v1': '찜하기'
 };
+export const rowKey = row => row.participantId + '/' + row.variant;
+export function firstResponses(rows) {
+  const ordered = [...rows].sort((a, b) =>
+    a.participantId.localeCompare(b.participantId) || b.variant.localeCompare(a.variant) ||
+    a.completedAt.seconds - b.completedAt.seconds ||
+    a.completedAt.nanoseconds - b.completedAt.nanoseconds || a.documentId.localeCompare(b.documentId));
+  const seen = new Set();
+  return ordered.filter(row => {
+    const key = rowKey(row) + '/' + row.taskId;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 export function groupResponses(rows) {
   const columns = new Map(currentTasks);
   const groups = new Map();
   for (const row of rows) {
-    const key = row.participantId + '/' + row.variant;
+    const key = rowKey(row);
     if (!groups.has(key)) groups.set(key, {participantId:row.participantId, variant:row.variant, tasks:new Map()});
     const tasks = groups.get(key).tasks;
-    if (!tasks.has(row.taskId)) tasks.set(row.taskId, []);
-    tasks.get(row.taskId).push(row);
+    tasks.set(row.taskId, row);
     if (!columns.has(row.taskId)) columns.set(row.taskId, historicalTitles[row.taskId] || row.taskId);
   }
   return {columns, groups:groups.values()};
