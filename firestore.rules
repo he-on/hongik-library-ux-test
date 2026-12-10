@@ -1,9 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // UX task research: anonymous, write-only submissions (no public reads).
+    // Only the password-authenticated reviewer assigned by the project owner can read.
     match /uxTaskResponses/{responseId} {
-      allow get, list, update, delete: if false;
+      allow read: if request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.uid == get(/databases/$(database)/documents/researchAccess/reviewer).data.uid;
+      allow update, delete: if false;
       allow create: if (
         request.auth != null
         && responseId.matches('^[0-9a-f-]{32,40}$')
