@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>사용성 테스트 결과 · 홍익대학교 중앙도서관</title>
+<link rel="stylesheet" href="style.css">
+<header>홍익대학교 중앙도서관 <span>UX 연구</span></header>
+<main><h1>사용성 테스트 결과</h1>
+<form id="login"><h2>연구자 로그인</h2><label for="key">결과 조회 전용 아이디</label><div class="entry"><input id="key" type="password" autocomplete="current-password" required><button>결과 조회</button></div></form>
+<p id="notice" role="status"></p>
+<section id="dashboard" hidden><div class="summary" id="summary"></div>
+<p class="note">응답자 수는 안별 고유 참여자 수입니다. 평균 점수는 점수가 있는 모든 과업 응답의 평균입니다. 체감 난이도는 1점이 매우 쉬움, 5점이 매우 어려움입니다.</p>
+<div class="bar"><h2>사용자별 응답</h2><label>화면 필터 <select id="variant"><option value="">전체</option><option value="original">기존안</option><option value="improved">개선안</option></select></label></div>
+<div class="scroll" tabindex="0" aria-label="응답 표"><table><thead><tr><th>참여자</th><th>화면</th><th>과업</th><th>응답값</th><th>체감 난이도</th><th>소요 시간</th><th>제출 시각 (한국)</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="empty" hidden>해당하는 응답이 없습니다.</p><button id="logout" type="button">로그아웃</button></section></main>
+<script type="module" src="results.js"></script></html>
