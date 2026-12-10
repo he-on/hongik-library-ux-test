@@ -7,7 +7,7 @@
 <form id="login"><h2>연구자 로그인</h2><label for="key">결과 조회 전용 아이디</label><div class="entry"><input id="key" type="password" autocomplete="current-password" required><button>결과 조회</button></div></form>
 <p id="notice" role="status"></p>
 <section id="dashboard" hidden><div class="summary" id="summary"></div>
-<p class="note">응답자 수는 안별 고유 참여자 수입니다. 평균 점수는 점수가 있는 모든 과업 응답의 평균입니다. 체감 난이도는 1점이 매우 쉬움, 5점이 매우 어려움입니다.</p>
+<p class="note">선택한 행만 집계합니다. 같은 참여자·화면·과업의 응답은 최초 제출 1건만 표시하며, 평균은 그중 점수가 있는 응답으로 계산합니다. 화면 필터를 바꿔도 행 선택은 유지됩니다. 체감 난이도는 1점이 매우 쉬움, 5점이 매우 어려움입니다.</p>
 <div class="bar"><h2>사용자별 응답</h2><label>화면 필터 <select id="variant"><option value="">전체</option><option value="original">기존안</option><option value="improved">개선안</option></select></label></div>
 <div class="scroll" tabindex="0" aria-label="응답 표"><table><thead id="columns"></thead><tbody id="rows"></tbody></table></div>
 <p id="empty" hidden>해당하는 응답이 없습니다.</p><button id="logout" type="button">로그아웃</button></section></main>

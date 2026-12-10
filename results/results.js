@@ -2,7 +2,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/fireba
 import { initializeAuth, inMemoryPersistence, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { getFirestore, collection, getDocsFromServer } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
 import { firebaseConfig } from '../shared/firebase-config.js';
-import { summarize, groupResponses, variants } from './model.mjs';
+import { summarize, firstResponses, rowKey, groupResponses, variants } from './model.mjs';
 
 const app = initializeApp(firebaseConfig, 'research-results');
 const auth = initializeAuth(app, {persistence: inMemoryPersistence});
@@ -10,6 +10,8 @@ const db = getFirestore(app);
 const el = id => document.getElementById(id);
 const formatDate = new Intl.DateTimeFormat('ko-KR', {dateStyle:'short', timeStyle:'short', timeZone:'Asia/Seoul'});
 let responses = [];
+let selectedKeys = new Set();
+const deviceTask = 'library-device-v2';
 
 const measures = ['체감 난이도', '소요 시간', '제출 시각 (한국)'];
 function submitted(date) {
@@ -26,8 +28,12 @@ function showColumns(columns) {
   const head = el('columns');
   head.replaceChildren();
   const titles = head.insertRow(), metrics = head.insertRow();
-  for (const label of ['참여자', '화면']) heading(titles, label, 'col').rowSpan = 2;
-  for (const title of columns.values()) {
+  for (const label of ['선택', '참여자', '화면']) heading(titles, label, 'col').rowSpan = 2;
+  for (const [id,title] of columns) {
+    if (id === deviceTask) {
+      heading(titles, title, 'col').rowSpan = 2;
+      continue;
+    }
     heading(titles, title, 'colgroup').colSpan = measures.length;
     for (const label of measures) heading(metrics, label, 'col');
   }
@@ -36,7 +42,8 @@ function detailPanel(group, columns) {
   const panel = document.createElement('dl');
   panel.className = 'answers';
   for (const [id,title] of columns) {
-    for (const row of group.tasks.get(id) || []) {
+    const row = group.tasks.get(id);
+    if (row && id !== deviceTask) {
       const name = document.createElement('dt'), value = document.createElement('dd');
       name.textContent = title + ' · ' + submitted(row.completedAt);
       value.textContent = [row.answer,
@@ -57,31 +64,43 @@ function showTable() {
   body.replaceChildren();
   for (const group of groups) {
     const summary = body.insertRow();
+    const key = rowKey(group);
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = selectedKeys.has(key);
+    checkbox.setAttribute('aria-label', group.participantId + ' ' + variants[group.variant] + ' 집계에 포함');
+    checkbox.onchange = () => {
+      if (checkbox.checked) selectedKeys.add(key);
+      else selectedKeys.delete(key);
+      showSummary();
+    };
+    summary.insertCell().append(checkbox);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'disclosure';
     button.textContent = group.participantId;
     button.setAttribute('aria-label', group.participantId + ' ' + variants[group.variant] + ' 상세 응답');
     button.setAttribute('aria-expanded', 'false');
-    heading(summary, '', 'row').append(button);
+    const participant = heading(summary, '', 'row');
+    if (group.tasks.size === 1 && group.tasks.has(deviceTask)) participant.textContent = group.participantId;
+    else participant.append(button);
     summary.insertCell().textContent = variants[group.variant];
     for (const id of columns.keys()) {
-      const entries = group.tasks.get(id) || [];
-      const values = entries.map(row => [
-        row.difficulty == null ? '—' : row.difficulty + '점',
-        row.elapsedSeconds == null ? '—' : row.elapsedSeconds + '초',
-        submitted(row.completedAt)
-      ]);
-      for (let i = 0; i < measures.length; i++) {
-        summary.insertCell().textContent = values.map(value => value[i]).join('\n') || '—';
+      const row = group.tasks.get(id);
+      if (id === deviceTask) {
+        summary.insertCell().textContent = row?.answer ?? '—';
+        continue;
       }
+      summary.insertCell().textContent = row?.difficulty == null ? '—' : row.difficulty + '점';
+      summary.insertCell().textContent = row?.elapsedSeconds == null ? '—' : row.elapsedSeconds + '초';
+      summary.insertCell().textContent = submitted(row?.completedAt);
     }
     const details = body.insertRow();
     details.hidden = true;
     details.id = 'answers-' + summary.rowIndex;
     button.setAttribute('aria-controls', details.id);
     const cell = details.insertCell();
-    cell.colSpan = 2 + measures.length * columns.size;
+    cell.colSpan = summary.cells.length;
     button.onclick = () => {
       if (!cell.firstChild) cell.append(detailPanel(group, columns));
       details.hidden = !details.hidden;
@@ -91,7 +110,8 @@ function showTable() {
   el('empty').hidden = filtered.length > 0;
 }
 function showSummary() {
-  const original = summarize(responses, 'original'), improved = summarize(responses, 'improved');
+  const included = responses.filter(row => selectedKeys.has(rowKey(row)));
+  const original = summarize(included, 'original'), improved = summarize(included, 'improved');
   const metrics = [['기존안 응답자 수',original.count+'명'],['개선안 응답자 수',improved.count+'명'],
     ['기존안 평균 점수',original.mean ? original.mean+'점' : '—'],['개선안 평균 점수',improved.mean ? improved.mean+'점' : '—']];
   el('summary').replaceChildren(...metrics.map(([title,value]) => {
@@ -108,9 +128,8 @@ el('login').onsubmit = async event => {
     await signInWithEmailAndPassword(auth, 'ux-results@hongik-library-ux-test.invalid', el('key').value.trim());
     el('key').value = '';
     const snapshot = await getDocsFromServer(collection(db,'uxTaskResponses'));
-    responses = snapshot.docs.map(doc => doc.data()).sort((a,b) =>
-      a.participantId.localeCompare(b.participantId) || b.variant.localeCompare(a.variant) ||
-      a.completedAt.toMillis() - b.completedAt.toMillis());
+    responses = firstResponses(snapshot.docs.map(doc => ({...doc.data(), documentId:doc.id})));
+    selectedKeys = new Set(responses.map(rowKey));
     showSummary(); showTable();
     el('login').hidden = true; el('dashboard').hidden = false; el('notice').textContent = '';
   } catch (error) {
@@ -123,7 +142,7 @@ el('login').onsubmit = async event => {
 el('variant').onchange = showTable;
 el('logout').onclick = async () => {
   el('dashboard').hidden = true;
-  responses = []; el('summary').replaceChildren(); el('rows').replaceChildren(); el('variant').value = '';
+  selectedKeys.clear(); responses = []; el('summary').replaceChildren(); el('rows').replaceChildren(); el('variant').value = '';
   await signOut(auth);
   el('login').hidden = false; el('key').focus();
 };
